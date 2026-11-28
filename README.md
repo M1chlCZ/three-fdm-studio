@@ -1,12 +1,12 @@
 # three-fdm-studio
 
-A React component and material engine that renders GLB models of 3D-printed
-goods with three.js. The studio includes a procedural FDM fuzzy-skin grain,
-glitter flakes, surface-finish switching, semantic warehouse-color mapping,
-studio lighting and contact shadows, label-atlas localization, hotspot
-annotations and a picking callback.
+A React component and material engine for rendering GLB models of 3D-printed
+goods with three.js. It adds a procedural FDM fuzzy-skin grain, glitter flakes,
+surface-finish switching, semantic warehouse-color mapping, studio lighting and
+contact shadows, label-atlas localization, hotspot annotations and a picking
+callback.
 
-The package ships ESM only. It has no runtime dependencies. React and three.js
+The package ships ESM only and has no runtime dependencies. React and three.js
 are peer dependencies, so the application provides them.
 
 ## Requirements
@@ -177,6 +177,28 @@ root element, or white, behind the model; set `transparent: true` to keep the
 canvas alpha channel. The returned promise rejects when the viewer shows the
 SVG fallback or has no WebGL context.
 
+## Explode view
+
+`explode` moves the top-level parts of the model apart along the line from the
+model center. The value runs from `0` (assembled) to `1` (fully spread):
+
+```tsx
+<StudioViewer src="/models/planter.glb" explode={0.6} />
+```
+
+The amount can also be animated through the handle. Values are clamped to
+`0..1`, and the view animates over 300 ms unless the platform asks for reduced
+motion:
+
+```tsx
+viewer.current?.setExplode(1);
+```
+
+Offsets scale with the model radius, so the same value reads the same on large
+and small models. A model with a single part stays assembled. The helper
+`explodeOffsets(center, radius, positions, amount)` is exported for custom
+renderers.
+
 ## Hotspot annotations
 
 `hotspots` attaches interactive markers to points of the model. The viewer
@@ -310,6 +332,8 @@ The package also exports the standalone building blocks:
 - `glowDemoDarkness`, `introYawOffset`, `previewRenderQuality`.
 - `projectStudioHotspot` with the `StudioHotspot` and
   `StudioHotspotProjection` types for custom overlays.
+- `explodeOffsets` with the `StudioExplodePoint` type for custom explode
+  animations.
 - The `StudioViewerHandle` and `StudioCaptureOptions` types for thumbnail
   capture.
 

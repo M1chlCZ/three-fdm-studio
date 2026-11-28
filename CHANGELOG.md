@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-30
+
+### Added
+
+- `explode` prop and `setExplode` handle for an explode view that moves the
+  top-level parts along the line from the model center. Values are clamped to
+  `0..1` and animate over 300 ms unless reduced motion is requested.
+- `explodeOffsets` helper with the `StudioExplodePoint` type.
+
 ## [0.3.0] - 2026-10-13
 
 ### Added

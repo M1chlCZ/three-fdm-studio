@@ -44,6 +44,7 @@ import { modelPreviewNotice } from "./preview-notice.js";
 import { createModelIllustrationToggle } from "./illustrations.js";
 import { createStudioContactShadow } from "./studio-shadow.js";
 import { projectStudioHotspot, type StudioHotspot } from "./hotspots.js";
+import { explodeOffsets, type StudioExplodePoint } from "./explode.js";
 import { STUDIO_OCCURRENCE_ID_KEY } from "./user-data.js";
 
 type Status = "loading" | "ready" | "fallback";
@@ -173,6 +174,9 @@ export type StudioViewerProps = {
   glowLabels?: { tryDark: string; daylight: string; simulation: string };
   /** Reserves more pixels and ambient occlusion samples. */
   expanded?: boolean;
+  /** Explode view amount between `0` and `1`. The default `0` keeps the model
+   * assembled. */
+  explode?: number;
   /** Called when the viewer is clicked or activated with Enter. */
   onActivate?: () => void;
   /** Occurrence key that receives the selection highlight. */
@@ -224,6 +228,11 @@ export interface StudioViewerHandle {
    * canvas.
    */
   captureThumbnail(options?: StudioCaptureOptions): Promise<Blob>;
+  /**
+   * Sets the explode view amount between `0` and `1`. The value is clamped and
+   * animated over a short transition.
+   */
+  setExplode(value: number): void;
 }
 
 const defaultLoadingLabel = "Loading 3D preview…";
@@ -302,6 +311,7 @@ export function StudioViewer({
   glowFieldKey,
   glowLabels = defaultGlowLabels,
   expanded = false,
+  explode = 0,
   onActivate,
   highlightOccurrenceKey,
   hotspots,
@@ -319,6 +329,15 @@ export function StudioViewer({
   >>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
+  const explodeTargetRef = useRef(0);
+  const explodeCurrentRef = useRef(0);
+  const explodeFrameRef = useRef<number | null>(null);
+  const explodeNodesRef = useRef<
+    { object: THREE.Object3D; base: THREE.Vector3; anchor: StudioExplodePoint }[]
+  >([]);
+  const explodeShapeRef = useRef<{ center: StudioExplodePoint; radius: number } | null>(
+    null,
+  );
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
   const resizeToRef = useRef<(width: number, height: number) => void>(
@@ -465,12 +484,6 @@ export function StudioViewer({
     [status],
   );
 
-  useImperativeHandle(
-    ref,
-    () => ({ captureThumbnail }),
-    [captureThumbnail],
-  );
-
   const scheduleDraw = useCallback(() => {
     if (frameRef.current !== null) return;
     frameRef.current = window.requestAnimationFrame(() => {
@@ -478,6 +491,77 @@ export function StudioViewer({
       renderRef.current();
     });
   }, []);
+
+  const applyExplode = useCallback(
+    (amount: number) => {
+      const shape = explodeShapeRef.current;
+      const nodes = explodeNodesRef.current;
+      if (!shape || nodes.length < 2) return;
+      const offsets = explodeOffsets(
+        shape.center,
+        shape.radius,
+        nodes.map((node) => node.anchor),
+        amount,
+      );
+      nodes.forEach((node, index) => {
+        const offset = offsets[index]!;
+        node.object.position.set(
+          node.base.x + offset.x,
+          node.base.y + offset.y,
+          node.base.z + offset.z,
+        );
+      });
+      scheduleDraw();
+    },
+    [scheduleDraw],
+  );
+
+  const applyExplodeRef = useRef(applyExplode);
+  applyExplodeRef.current = applyExplode;
+
+  const animateExplode = useCallback(
+    (value: number) => {
+      const target = Number.isFinite(value) ? Math.min(Math.max(value, 0), 1) : 0;
+      explodeTargetRef.current = target;
+      if (explodeFrameRef.current !== null) {
+        window.cancelAnimationFrame(explodeFrameRef.current);
+        explodeFrameRef.current = null;
+      }
+      if (
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+        !explodeShapeRef.current ||
+        explodeNodesRef.current.length < 2
+      ) {
+        explodeCurrentRef.current = target;
+        applyExplode(target);
+        return;
+      }
+      const start = explodeCurrentRef.current;
+      const delta = target - start;
+      if (delta === 0) return;
+      const started = performance.now();
+      const duration = 300;
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - started) / duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        explodeCurrentRef.current = start + delta * eased;
+        applyExplode(explodeCurrentRef.current);
+        if (progress < 1) {
+          explodeFrameRef.current = window.requestAnimationFrame(step);
+        } else {
+          explodeFrameRef.current = null;
+        }
+      };
+      explodeFrameRef.current = window.requestAnimationFrame(step);
+    },
+    [applyExplode],
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({ captureThumbnail, setExplode: animateExplode }),
+    [captureThumbnail, animateExplode],
+  );
 
   const cancelIntroRotation = useCallback(() => {
     if (introFrameRef.current === null) return;
@@ -542,6 +626,10 @@ export function StudioViewer({
     applyRenderSettingsRef.current();
     scheduleDraw();
   }, [renderSettings, scheduleDraw]);
+
+  useEffect(() => {
+    animateExplode(explode);
+  }, [explode, animateExplode]);
 
   useEffect(() => {
     labelLocalesRef.current = labelLocales;
@@ -1024,6 +1112,33 @@ export function StudioViewer({
           if (contactShadow) scene.add(contactShadow.object);
           applyRenderSettingsRef.current();
           scene.add(presentation);
+          presentation.updateWorldMatrix(true, true);
+          const worldScale =
+            model.getWorldScale(new THREE.Vector3()).x || 1;
+          const modelBounds = new THREE.Box3().setFromObject(model);
+          const modelCenter = model.worldToLocal(
+            modelBounds.getCenter(new THREE.Vector3()),
+          );
+          const modelRadius =
+            modelBounds.getBoundingSphere(new THREE.Sphere()).radius / worldScale;
+          explodeNodesRef.current = model.children.map((child) => {
+            const box = new THREE.Box3().setFromObject(child);
+            const anchorWorld = box.isEmpty()
+              ? child.getWorldPosition(new THREE.Vector3())
+              : box.getCenter(new THREE.Vector3());
+            const anchor = model.worldToLocal(anchorWorld);
+            return {
+              object: child,
+              base: child.position.clone(),
+              anchor: { x: anchor.x, y: anchor.y, z: anchor.z },
+            };
+          });
+          explodeShapeRef.current = {
+            center: { x: modelCenter.x, y: modelCenter.y, z: modelCenter.z },
+            radius: modelRadius,
+          };
+          explodeCurrentRef.current = explodeTargetRef.current;
+          applyExplodeRef.current(explodeCurrentRef.current);
           showReadyPreview();
         },
         undefined,
@@ -1047,6 +1162,13 @@ export function StudioViewer({
         window.cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
       }
+      if (explodeFrameRef.current !== null) {
+        window.cancelAnimationFrame(explodeFrameRef.current);
+        explodeFrameRef.current = null;
+      }
+      explodeNodesRef.current = [];
+      explodeShapeRef.current = null;
+      explodeCurrentRef.current = 0;
       window.removeEventListener("resize", resize);
       resizeObserver?.disconnect();
       labelLocalizerRef.current?.dispose();
