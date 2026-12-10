@@ -45,6 +45,7 @@ import { createModelIllustrationToggle } from "./illustrations.js";
 import { createStudioContactShadow } from "./studio-shadow.js";
 import { projectStudioHotspot, type StudioHotspot } from "./hotspots.js";
 import { explodeOffsets, type StudioExplodePoint } from "./explode.js";
+import { sceneStats, type SceneStats } from "./stats.js";
 import { STUDIO_OCCURRENCE_ID_KEY } from "./user-data.js";
 
 type Status = "loading" | "ready" | "fallback";
@@ -177,6 +178,10 @@ export type StudioViewerProps = {
   /** Explode view amount between `0` and `1`. The default `0` keeps the model
    * assembled. */
   explode?: number;
+  /** Shows an overlay with the mesh, triangle, vertex, material and texture
+   * counts of the visible model. The overlay stays hidden while the model
+   * loads and while the viewer shows the fallback. */
+  stats?: boolean;
   /** Called when the viewer is clicked or activated with Enter. */
   onActivate?: () => void;
   /** Occurrence key that receives the selection highlight. */
@@ -233,6 +238,12 @@ export interface StudioViewerHandle {
    * animated over a short transition.
    */
   setExplode(value: number): void;
+  /**
+   * Counts the meshes, triangles, vertices, materials and textures of the
+   * loaded model. The method reads the current scene, skips hidden subtrees
+   * and returns zeros before the model is ready.
+   */
+  getStats(): SceneStats;
 }
 
 const defaultLoadingLabel = "Loading 3D preview…";
@@ -250,6 +261,24 @@ const defaultIllustrationLabels = {
 };
 
 const defaultCaptureSize = 512;
+
+const emptySceneStats: SceneStats = {
+  meshes: 0,
+  triangles: 0,
+  vertices: 0,
+  materials: 0,
+  textures: 0,
+};
+
+function sameSceneStats(first: SceneStats, second: SceneStats): boolean {
+  return (
+    first.meshes === second.meshes &&
+    first.triangles === second.triangles &&
+    first.vertices === second.vertices &&
+    first.materials === second.materials &&
+    first.textures === second.textures
+  );
+}
 
 function resolveCaptureBackground(canvas: HTMLCanvasElement): THREE.Color {
   const background = new THREE.Color("#ffffff");
@@ -312,6 +341,7 @@ export function StudioViewer({
   glowLabels = defaultGlowLabels,
   expanded = false,
   explode = 0,
+  stats = false,
   onActivate,
   highlightOccurrenceKey,
   hotspots,
@@ -398,6 +428,13 @@ export function StudioViewer({
     src: string;
     markup: string;
   } | null>(null);
+  const [statsState, setStatsState] = useState<SceneStats | null>(null);
+
+  const getStats = useCallback((): SceneStats => {
+    const model = modelRef.current;
+    if (status !== "ready" || !model) return { ...emptySceneStats };
+    return sceneStats(model);
+  }, [status]);
 
   const captureThumbnail = useCallback(
     async (options?: StudioCaptureOptions): Promise<Blob> => {
@@ -559,8 +596,8 @@ export function StudioViewer({
 
   useImperativeHandle(
     ref,
-    () => ({ captureThumbnail, setExplode: animateExplode }),
-    [captureThumbnail, animateExplode],
+    () => ({ captureThumbnail, setExplode: animateExplode, getStats }),
+    [captureThumbnail, animateExplode, getStats],
   );
 
   const cancelIntroRotation = useCallback(() => {
@@ -767,6 +804,17 @@ export function StudioViewer({
     status,
     scheduleDraw,
   ]);
+
+  useEffect(() => {
+    if (!stats || status !== "ready") {
+      setStatsState((previous) => (previous === null ? previous : null));
+      return;
+    }
+    setStatsState((previous) => {
+      const next = getStats();
+      return previous && sameSceneStats(previous, next) ? previous : next;
+    });
+  });
 
   useEffect(() => {
     if (status !== "fallback" || !fallbackSrc) {
@@ -1350,6 +1398,30 @@ export function StudioViewer({
             </button>
           ))}
         </div>
+      )}
+      {stats && status === "ready" && statsState && (
+        <dl className="tfs-stats" data-studio-stats>
+          <div>
+            <dt>Meshes</dt>
+            <dd>{statsState.meshes}</dd>
+          </div>
+          <div>
+            <dt>Triangles</dt>
+            <dd>{statsState.triangles}</dd>
+          </div>
+          <div>
+            <dt>Vertices</dt>
+            <dd>{statsState.vertices}</dd>
+          </div>
+          <div>
+            <dt>Materials</dt>
+            <dd>{statsState.materials}</dd>
+          </div>
+          <div>
+            <dt>Textures</dt>
+            <dd>{statsState.textures}</dd>
+          </div>
+        </dl>
       )}
       {status === "loading" && (
         <div className="tfs-loading">

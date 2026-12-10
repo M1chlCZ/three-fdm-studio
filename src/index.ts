@@ -66,6 +66,8 @@ export {
 export type { StudioPreviewManifest } from "./manifest.js";
 export { explodeOffsets } from "./explode.js";
 export type { StudioExplodePoint } from "./explode.js";
+export { sceneStats } from "./stats.js";
+export type { SceneStats, SceneStatsOptions } from "./stats.js";
 export {
   STUDIO_GLOW_MATERIAL_FIELDS,
   STUDIO_ILLUSTRATIVE_ONLY_KEY,

@@ -437,6 +437,106 @@ describe("StudioViewer thumbnail capture", () => {
   });
 });
 
+describe("StudioViewer scene statistics", () => {
+  const emptyStats = {
+    meshes: 0,
+    triangles: 0,
+    vertices: 0,
+    materials: 0,
+    textures: 0,
+  };
+
+  async function renderViewer(stats?: boolean) {
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      value: () => ({}),
+    });
+    const ref = createRef<StudioViewerHandle>();
+    await act(async () => {
+      root.render(
+        <StudioViewer
+          ref={ref}
+          src="/models/sample.glb"
+          alt="Sample product preview"
+          bodyColor="#c7683c"
+          lidColor="#d7c6a5"
+          stats={stats}
+        />,
+      );
+      await Promise.resolve();
+    });
+    return ref;
+  }
+
+  it("reports the statistics of the loaded model through the handle", async () => {
+    const ref = await renderViewer();
+    expect(ref.current).not.toBeNull();
+    expect(ref.current!.getStats()).toEqual({
+      meshes: 1,
+      triangles: 12,
+      vertices: 24,
+      materials: 1,
+      textures: 0,
+    });
+  });
+
+  it("returns zero statistics while the viewer shows the SVG fallback", async () => {
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      value: () => null,
+    });
+    const ref = createRef<StudioViewerHandle>();
+    await act(async () => {
+      root.render(
+        <StudioViewer
+          ref={ref}
+          src="/models/sample.glb"
+          alt="Sample product preview"
+          bodyColor="#c7683c"
+          lidColor="#d7c6a5"
+        />,
+      );
+      await Promise.resolve();
+    });
+    expect(ref.current!.getStats()).toEqual(emptyStats);
+  });
+
+  it("renders no overlay without the stats prop", async () => {
+    await renderViewer();
+    expect(container.querySelector("[data-studio-stats]")).toBeNull();
+  });
+
+  it("renders the overlay with the model statistics when asked", async () => {
+    await renderViewer(true);
+    const overlay = container.querySelector("[data-studio-stats]");
+    expect(overlay).not.toBeNull();
+    const rows = [...overlay!.querySelectorAll("dd")].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(rows).toEqual(["1", "12", "24", "1", "0"]);
+  });
+
+  it("keeps the overlay out of the fallback view", async () => {
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      value: () => null,
+    });
+    await act(async () => {
+      root.render(
+        <StudioViewer
+          src="/models/sample.glb"
+          alt="Sample product preview"
+          bodyColor="#c7683c"
+          lidColor="#d7c6a5"
+          stats
+        />,
+      );
+      await Promise.resolve();
+    });
+    expect(container.querySelector("[data-studio-stats]")).toBeNull();
+  });
+});
+
 describe("StudioViewer hotspots", () => {
   const pointer = (
     type: string,

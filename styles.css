@@ -123,6 +123,41 @@
   gap: 6px;
 }
 
+.tfs-stats {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--tfs-frame, #b7b0a3) 72%, white);
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.94);
+  color: var(--tfs-ink, #23352b);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tfs-stats div {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.tfs-stats dt {
+  color: #96998e;
+  font-weight: 600;
+}
+
+.tfs-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .tfs-illustration-notice {
   position: absolute;
   z-index: 3;

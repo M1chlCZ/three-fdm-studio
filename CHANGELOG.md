@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `sceneStats` helper with the `SceneStats` and `SceneStatsOptions` types. It
+  counts the meshes, triangles, vertices, materials and textures of a scene
+  subtree, counts shared materials and textures once, and skips hidden
+  subtrees unless `includeHidden` is `true`.
+- `stats` prop for a statistics overlay and `getStats` on the
+  `StudioViewerHandle`. The overlay and the handle report the visible model
+  and return zeros until the model is ready.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added

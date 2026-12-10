@@ -199,6 +199,45 @@ and small models. A model with a single part stays assembled. The helper
 `explodeOffsets(center, radius, positions, amount)` is exported for custom
 renderers.
 
+## Scene statistics
+
+`sceneStats(root, options)` counts the meshes, triangles, vertices, materials
+and textures of a scene subtree. It reads `BufferGeometry` data and does not
+need a renderer:
+
+```ts
+import { sceneStats } from "three-fdm-studio";
+
+const stats = sceneStats(model);
+```
+
+An indexed geometry counts the triangles of its index buffer; a non-indexed
+geometry counts its position attribute and drops a trailing incomplete
+triangle. A material shared by several meshes and a texture shared by several
+materials count once. Objects with `visible: false` and their children are
+skipped by default. Set `includeHidden` to count them too:
+
+```ts
+const all = sceneStats(model, { includeHidden: true });
+```
+
+`stats` shows the counts of the visible model in a compact overlay above the
+preview. The overlay stays hidden while the model loads and while the viewer
+shows the SVG fallback:
+
+```tsx
+<StudioViewer src="/models/planter.glb" stats />
+```
+
+The handle returns the same counts for custom overlays. It returns zeros until
+the model is ready:
+
+```tsx
+viewer.current?.getStats();
+```
+
+The overlay uses the `tfs-stats` class and the `data-studio-stats` attribute.
+
 ## Hotspot annotations
 
 `hotspots` attaches interactive markers to points of the model. The viewer
@@ -334,6 +373,8 @@ The package also exports the standalone building blocks:
   `StudioHotspotProjection` types for custom overlays.
 - `explodeOffsets` with the `StudioExplodePoint` type for custom explode
   animations.
+- `sceneStats` with the `SceneStats` and `SceneStatsOptions` types for custom
+  statistics displays.
 - The `StudioViewerHandle` and `StudioCaptureOptions` types for thumbnail
   capture.
 
