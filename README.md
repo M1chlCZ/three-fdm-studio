@@ -12,7 +12,8 @@ are peer dependencies, so the application provides them.
 ## Requirements
 
 - React 19 or later.
-- three.js 0.185 or later.
+- three.js 0.185 through 0.187. Ambient occlusion uses the WebGL `GTAOPass`,
+  which three.js r188 retired in favor of the WebGPU `GTAONode`.
 - A browser with WebGL 2.
 
 ## Install

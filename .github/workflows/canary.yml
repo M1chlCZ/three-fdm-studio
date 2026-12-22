@@ -25,7 +25,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Install latest dependencies
-        run: npm install --no-save --package-lock=false three@latest react@latest react-dom@latest happy-dom@latest @types/three@latest
+        run: npm install --no-save --package-lock=false three@0.187 react@latest react-dom@latest happy-dom@latest @types/three@0.187
       - name: Typecheck
         run: npm run typecheck --if-present
       - name: Test
